@@ -358,16 +358,19 @@ function genMasu(rect, pitch) {
 }
 
 function genSenbon(rect, pitch) {
+  // Thousand-lattice: closely spaced vertical bars with sparser horizontal
+  // bars that repeat down the full height -> tall rectangular cells.
   const segs = [];
   const [xmin, ymin, xmax, ymax] = rect;
-  const cx = (xmin + xmax) / 2;
-  const p = pitch * 0.55; // finer vertical bars
-  for (let x = cx; x <= xmax + 1e-6; x += p) pushClipped(segs, x, ymin, x, ymax, rect);
-  for (let x = cx - p; x >= xmin - 1e-6; x -= p) pushClipped(segs, x, ymin, x, ymax, rect);
-  // two horizontal rails for structure
-  const inset = Math.min((ymax - ymin) * 0.25, pitch);
-  pushClipped(segs, xmin, ymin + inset, xmax, ymin + inset, rect);
-  pushClipped(segs, xmin, ymax - inset, xmax, ymax - inset, rect);
+  const cx = (xmin + xmax) / 2, cy = (ymin + ymax) / 2;
+  const pv = Math.max(pitch / 3, 2.5);   // vertical bars (fine, densely spaced)
+  const ph = Math.max(pitch, 4);         // horizontal bars (coarser, repeating)
+  // vertical bars across the full width
+  for (let x = cx; x <= xmax + 1e-6; x += pv) pushClipped(segs, x, ymin, x, ymax, rect);
+  for (let x = cx - pv; x >= xmin - 1e-6; x -= pv) pushClipped(segs, x, ymin, x, ymax, rect);
+  // horizontal bars repeating down the full height
+  for (let y = cy; y <= ymax + 1e-6; y += ph) pushClipped(segs, xmin, y, xmax, y, rect);
+  for (let y = cy - ph; y >= ymin - 1e-6; y -= ph) pushClipped(segs, xmin, y, xmax, y, rect);
   return segs;
 }
 
