@@ -372,31 +372,42 @@ function genMasu(rect, pitch) {
 }
 
 function genSenbon(rect, pitch) {
-  // Thousand-lattice: closely spaced vertical bars, with horizontal bars in
-  // repeating clusters (N bars together, then a gap). Cluster size and gap
-  // are user-controlled (params.senbonGroup / params.senbonGap).
+  // Thousand-lattice: closely spaced vertical bars. Horizontal bars are laid
+  // out as: single bar -> gap -> clusters of `group` -> gap -> single bar, so
+  // the topmost and bottommost horizontal bars are always single (as in real
+  // shoji). Cluster size and target gap are user-controlled.
   const segs = [];
   const [xmin, ymin, xmax, ymax] = rect;
-  const cx = (xmin + xmax) / 2, cy = (ymin + ymax) / 2;
+  const cx = (xmin + xmax) / 2;
   const pv = Math.max(pitch / 3, 2.5);        // vertical bar spacing (fine)
   // vertical bars across the full width
   for (let x = cx; x <= xmax + 1e-6; x += pv) pushClipped(segs, x, ymin, x, ymax, rect);
   for (let x = cx - pv; x >= xmin - 1e-6; x -= pv) pushClipped(segs, x, ymin, x, ymax, rect);
-  // horizontal bars: clusters of `group`, spaced `hspace` within, `gap` between clusters
+
+  const hbar = y => pushClipped(segs, xmin, y, xmax, y, rect);
   const group = Math.max(1, Math.round(params.senbonGroup));
-  const hspace = pv;                          // within-cluster spacing
-  const gap = Math.max(params.senbonGap, 2);  // center-to-center between neighbouring clusters
-  const period = (group - 1) * hspace + gap;
-  const halfSpan = (group - 1) / 2 * hspace;  // cluster centred on its middle bar
-  const nMin = Math.floor((ymin - cy - halfSpan) / period) - 1;
-  const nMax = Math.ceil((ymax - cy + halfSpan) / period) + 1;
-  for (let n = nMin; n <= nMax; n++) {
-    const yc = cy + n * period;
-    for (let k = 0; k < group; k++) {
-      const y = yc - halfSpan + k * hspace;
-      pushClipped(segs, xmin, y, xmax, y, rect);
-    }
+  const hspace = pv;                           // within-cluster spacing
+  const targetGap = Math.max(params.senbonGap, 2);
+  const clusterSpan = (group - 1) * hspace;
+  const Hf = ymax - ymin;
+
+  // Choose the number of interior clusters M whose even spacing best matches the
+  // requested gap, then solve for the exact gap so the field fits edge-to-edge:
+  //   Hf = (M + 3) * gap + M * clusterSpan   (a gap sits either side of each
+  //   single bar and between every element).
+  let M = Math.round((Hf - 3 * targetGap) / (targetGap + clusterSpan));
+  if (!isFinite(M) || M < 0) M = 0;
+  while (M > 0 && (Hf - M * clusterSpan) / (M + 3) < 2) M--;   // keep gaps positive
+  const gap = (Hf - M * clusterSpan) / (M + 3);
+
+  let y = ymax - gap;                          // top single bar (inset from frame)
+  hbar(y);
+  for (let j = 0; j < M; j++) {
+    y -= gap;                                  // to first bar of the cluster
+    for (let k = 0; k < group; k++) { hbar(y); if (k < group - 1) y -= hspace; }
   }
+  y -= gap;                                    // bottom single bar
+  hbar(y);
   return segs;
 }
 

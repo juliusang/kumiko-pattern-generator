@@ -20,7 +20,7 @@ from a CDN (they are then browser-cached).
 | **Sakura** | 桜 | Hex-grid floral rosette *(stylised — tunable)* |
 | **Kagome** | 籠目 | Trihexagonal basket weave (triangles + hexagons) |
 | **Masu-koushi** | 枡格子 | Square lattice |
-| **Senbon-koushi** | 千本格子 | Dense vertical bars + horizontal bars in repeating clusters (bars-per-group and gap are adjustable) |
+| **Senbon-koushi** | 千本格子 | Dense vertical bars; horizontal bars as a single top/bottom rail with clusters between (bars-per-group and gap adjustable) |
 | **Shippo** | 七宝 | Interlocking circles (seven treasures) |
 
 ## Controls
