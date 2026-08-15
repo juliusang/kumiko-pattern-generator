@@ -6,8 +6,9 @@ live 3D viewer and **STL export** for 3D printing. Everything runs in one file �
 ## Run it
 
 Double-click **`index.html`** (opens in Chrome / Edge / Firefox). An internet connection is
-required the first time you open it, because Three.js and the Clipper geometry library load
-from a CDN (they are then browser-cached).
+required the first time you open it, because Three.js, the Clipper geometry library, and the
+manifold-3d CAD kernel (WASM) load from a CDN (they are then browser-cached). The pattern appears
+immediately as a preview; the watertight mesh is ready once the manifold engine finishes loading.
 
 > If your browser ever blocks the CDN modules over `file://`, serve the folder locally instead:
 > run `python -m http.server` in this folder and open `http://localhost:8000`.
@@ -36,7 +37,6 @@ from a CDN (they are then browser-cached).
 - **Strip width** (mm) – thickness of the kumiko "sticks" (the walls of the pattern). Keep ≥ ~1.2 mm for reliable FDM printing.
 - **Pattern depth** (mm) – how far the pattern is extruded (the printed thickness of the grille).
 - **Frame / border width** (mm) – solid outer border; set to 0 for no frame.
-- **Chamfer front edges** (mm) – bevels the front edges of every strip for a softer, refined look.
 - **Backing** – tick *Print with a solid backing* to fuse a solid back plate behind the pattern
   (turns the open grille into a solid decorative tile / lamp face). Set its thickness, and choose:
   - **Fused** – pattern + backing exported as one watertight STL (single-colour print).
@@ -64,11 +64,21 @@ The viewer: **drag** to orbit, **scroll** to zoom, **right-drag** to pan.
 
 Each pattern emits a network of stick centre-lines. Those lines are stroked into strips of the
 chosen width using **Clipper** polygon offsetting (integer arithmetic → robust, no self-
-intersection failures), clipped to the interior, unioned with the frame, and extruded to a clean,
-manifold, single-body solid. STLs are written as binary via Three.js `STLExporter`.
+intersection failures), clipped to the interior, and unioned with the frame into a set of 2D
+contours. Those contours are then extruded into a **watertight, manifold** solid with
+[**manifold-3d**](https://github.com/elalish/manifold) (a WASM CAD kernel) — this guarantees every
+STL is closed with no non-manifold/open edges, even for hundreds of holes. With a fused backing,
+the pattern and backing plate are combined with a true boolean union. STLs are written as binary
+via Three.js `STLExporter`.
 
-Slider *dragging* shows a fast merged-box preview; a clean rebuild follows a moment after you
-settle, and export always uses the clean geometry.
+Slider *dragging* shows a fast merged-box preview; the watertight rebuild follows a moment after
+you settle. On first load the app briefly shows the preview while the manifold engine downloads,
+then switches to the watertight mesh.
+
+> **Note:** an earlier version extruded with Three.js `ExtrudeGeometry`, whose earcut triangulator
+> silently under-triangulates polygons with many holes, producing STLs with open edges (reported
+> by slicers as "non-manifold edges"). manifold-3d replaces that path. A **chamfer** control was
+> also removed in this change; it will return once implemented in a watertight way.
 
 ## Printing tips
 
