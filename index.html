@@ -181,10 +181,15 @@
       <input type="text" id="presetName" placeholder="Preset name…">
       <button id="savePreset">Save</button>
     </div>
-    <div class="presetrow">
+    <div class="presetrow" style="margin-bottom:8px">
       <select id="presetList"><option value="">— load preset —</option></select>
       <button id="deletePreset">Del</button>
     </div>
+    <div class="btnrow">
+      <button id="exportPresets">Export to file…</button>
+      <button id="importPresets">Import from file…</button>
+    </div>
+    <input type="file" id="importPresetFile" accept=".json,application/json" style="display:none">
   </div>
 
   <div class="group">
@@ -817,8 +822,7 @@ function onParamSettle() {
 ============================================================ */
 const exporter = new STLExporter();
 
-function download(data, filename) {
-  const blob = new Blob([data], { type: 'application/octet-stream' });
+function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = filename;
@@ -826,7 +830,33 @@ function download(data, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
-function exportSTL() {
+// Save a blob, prompting for a location via the File System Access API when
+// available (Chrome/Edge); otherwise fall back to a normal download.
+// Returns 'saved' | 'cancelled'. `kind` is 'stl' or 'json'.
+async function saveBlob(blob, filename, kind) {
+  const accept = kind === 'json'
+    ? { 'application/json': ['.json'] }
+    : { 'model/stl': ['.stl'] };
+  const description = kind === 'json' ? 'Preset file' : 'STL model';
+  if (window.showSaveFilePicker) {
+    try {
+      const handle = await window.showSaveFilePicker({ suggestedName: filename, types: [{ description, accept }] });
+      const w = await handle.createWritable();
+      await w.write(blob);
+      await w.close();
+      return 'saved';
+    } catch (e) {
+      if (e && e.name === 'AbortError') return 'cancelled';   // user closed the dialog
+      console.warn('Save picker unavailable, falling back to download', e);
+    }
+  }
+  downloadBlob(blob, filename);
+  return 'saved';
+}
+
+const stlBlob = obj => new Blob([exporter.parse(obj, { binary: true })], { type: 'application/octet-stream' });
+
+async function exportSTL() {
   // ensure fresh clean geometry
   rebuildClean();
   const { segs, loops, L } = generateSegments();
@@ -838,18 +868,17 @@ function exportSTL() {
   const patternGeo = lastClean?.patternGeo || buildCleanPatternGeometry(segs, loops, L);
 
   if (params.backing && params.exportMode === 'separate') {
-    const pm = new THREE.Mesh(patternGeo);
-    download(exporter.parse(pm, { binary: true }), `${base}_pattern.stl`);
-    const bm = new THREE.Mesh(buildBackingGeometry(L));
-    download(exporter.parse(bm, { binary: true }), `${base}_backing.stl`);
-    setStatus('Exported 2 STL files (pattern + backing).');
+    const rp = await saveBlob(stlBlob(new THREE.Mesh(patternGeo)), `${base}_pattern.stl`, 'stl');
+    if (rp === 'cancelled') { setStatus('Export cancelled.'); return; }
+    const rb = await saveBlob(stlBlob(new THREE.Mesh(buildBackingGeometry(L))), `${base}_backing.stl`, 'stl');
+    setStatus(rb === 'cancelled' ? 'Saved pattern; backing cancelled.' : 'Saved pattern + backing STLs.');
   } else {
     const grp = new THREE.Group();
     grp.add(new THREE.Mesh(patternGeo));
     if (params.backing) grp.add(new THREE.Mesh(buildBackingGeometry(L)));
     grp.updateMatrixWorld(true);
-    download(exporter.parse(grp, { binary: true }), `${base}.stl`);
-    setStatus('Exported STL.');
+    const r = await saveBlob(stlBlob(grp), `${base}.stl`, 'stl');
+    setStatus(r === 'cancelled' ? 'Export cancelled.' : 'Saved STL.');
   }
 }
 
@@ -988,6 +1017,42 @@ document.getElementById('deletePreset').addEventListener('click', () => {
   if (!name) return;
   const p = loadPresets(); delete p[name]; savePresets(p); refreshPresetList();
   setStatus(`Deleted preset "${name}".`);
+});
+
+// Export all presets to a portable .json file (survives re-download, moves between machines)
+document.getElementById('exportPresets').addEventListener('click', async () => {
+  const p = loadPresets();
+  const n = Object.keys(p).length;
+  if (!n) { setStatus('No presets to export yet.', true); return; }
+  const blob = new Blob([JSON.stringify(p, null, 2)], { type: 'application/json' });
+  const r = await saveBlob(blob, 'kumiko_presets.json', 'json');
+  if (r === 'saved') setStatus(`Exported ${n} preset${n === 1 ? '' : 's'} to file.`);
+});
+// Import presets from a .json file, merging into the current set (same names overwrite)
+document.getElementById('importPresets').addEventListener('click', () => {
+  document.getElementById('importPresetFile').click();
+});
+document.getElementById('importPresetFile').addEventListener('change', e => {
+  const file = e.target.files[0];
+  e.target.value = ''; // allow re-importing the same file later
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    let data;
+    try { data = JSON.parse(reader.result); } catch { data = null; }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      setStatus('Could not read presets file (invalid JSON).', true); return;
+    }
+    const existing = loadPresets();
+    let added = 0;
+    for (const [name, preset] of Object.entries(data)) {
+      if (preset && typeof preset === 'object') { existing[name] = preset; added++; }
+    }
+    savePresets(existing); refreshPresetList();
+    setStatus(added ? `Imported ${added} preset${added === 1 ? '' : 's'}.` : 'No valid presets in file.', !added);
+  };
+  reader.onerror = () => setStatus('Could not read that file.', true);
+  reader.readAsText(file);
 });
 
 /* ============================================================

@@ -41,8 +41,13 @@ from a CDN (they are then browser-cached).
   (turns the open grille into a solid decorative tile / lamp face). Set its thickness, and choose:
   - **Fused** – pattern + backing exported as one watertight STL (single-colour print).
   - **Separate** – two STLs (`…_pattern.stl` + `…_backing.stl`) for multi-material / two-colour prints.
-- **Export STL** – downloads the current design. **Fit view** re-centres the camera. **Reset** restores defaults.
-- **Presets** – save/load/delete named parameter sets (stored in your browser via `localStorage`).
+- **Export STL** – saves the current design. In Chrome/Edge a native **Save As** dialog lets you
+  choose the file name and location; other browsers fall back to a normal download. **Fit view**
+  re-centres the camera. **Reset** restores defaults.
+- **Presets** – save/load/delete named parameter sets. These live in your browser's `localStorage`
+  (per-browser, per-machine — they don't travel with the file). Use **Export to file… / Import
+  from file…** to save the whole preset set to a portable `kumiko_presets.json` you can back up,
+  move between machines, or share; importing merges into your existing presets (same names overwrite).
 - **Estimate** – live panel size, solid volume (cm³), rough mass (g at 100 % PLA), and triangle count.
 
 **Tip:** every slider value can be set precisely — **double-click the number** next to a slider,
