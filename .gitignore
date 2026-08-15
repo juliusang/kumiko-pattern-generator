@@ -1,0 +1,8 @@
+# 3D-print files (generated / source models kept local, not versioned)
+*.3mf
+*.stl
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+desktop.ini

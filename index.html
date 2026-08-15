@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Kumiko Pattern Generator</title>
+<style>
+  :root {
+    --bg: #1b1d24;
+    --panel: #252833;
+    --panel2: #2e3240;
+    --line: #3a3f4d;
+    --text: #e7e9ee;
+    --muted: #9aa0ad;
+    --accent: #d9a35b;
+    --accent2: #7fb0d8;
+    --wood: #c99a5b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text);
+    display: flex; height: 100vh;
+  }
+  #sidebar {
+    width: 340px; min-width: 340px; height: 100%;
+    background: var(--panel); border-right: 1px solid var(--line);
+    overflow-y: auto; padding: 16px 16px 40px; scrollbar-width: thin;
+  }
+  #sidebar h1 { font-size: 17px; margin: 2px 0 2px; letter-spacing: .3px; }
+  #sidebar .sub { color: var(--muted); font-size: 12px; margin-bottom: 14px; }
+  .group { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 12px; background: var(--panel2); }
+  .group h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin: 0 0 10px; }
+  .row { margin-bottom: 12px; }
+  .row:last-child { margin-bottom: 0; }
+  .row label { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 5px; }
+  .row label .val { color: var(--accent); font-variant-numeric: tabular-nums; cursor: text; border-bottom: 1px dashed transparent; }
+  .row label .val:hover { border-bottom-color: var(--muted); }
+  input.valedit {
+    width: 66px; background: var(--bg); color: var(--accent);
+    border: 1px solid var(--accent); border-radius: 5px; padding: 0 4px;
+    font-size: 12px; text-align: right; font-variant-numeric: tabular-nums;
+  }
+  input.valedit::-webkit-outer-spin-button,
+  input.valedit::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type=range] { width: 100%; accent-color: var(--accent); height: 4px; }
+  select, input[type=text] {
+    width: 100%; background: var(--bg); color: var(--text);
+    border: 1px solid var(--line); border-radius: 7px; padding: 7px 8px; font-size: 13px;
+  }
+  .checkline { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .checkline input { accent-color: var(--accent); width: 16px; height: 16px; }
+  .btnrow { display: flex; gap: 8px; }
+  button {
+    flex: 1; cursor: pointer; border: 1px solid var(--line);
+    background: var(--panel2); color: var(--text); border-radius: 8px;
+    padding: 9px 8px; font-size: 13px; transition: .12s;
+  }
+  button:hover { border-color: var(--accent); color: #fff; }
+  button.primary { background: var(--accent); color: #241a0c; border-color: var(--accent); font-weight: 600; }
+  button.primary:hover { filter: brightness(1.08); }
+  .presetrow { display: flex; gap: 8px; }
+  .presetrow input { flex: 1; }
+  .presetrow button { flex: 0 0 auto; padding: 8px 12px; }
+  .info { font-size: 12px; color: var(--muted); line-height: 1.7; }
+  .info b { color: var(--text); font-weight: 600; }
+  #main { position: relative; flex: 1; height: 100%; }
+  #view { width: 100%; height: 100%; display: block; }
+  #status {
+    position: absolute; left: 14px; bottom: 12px; font-size: 12px; color: var(--muted);
+    background: rgba(20,22,28,.7); padding: 6px 10px; border-radius: 6px; pointer-events: none;
+  }
+  #hint {
+    position: absolute; right: 14px; top: 12px; font-size: 11px; color: var(--muted);
+    background: rgba(20,22,28,.6); padding: 6px 10px; border-radius: 6px; pointer-events: none;
+  }
+  .disabled { opacity: .4; pointer-events: none; }
+  .warn { color: var(--accent); }
+</style>
+</head>
+<body>
+<div id="sidebar">
+  <h1>Kumiko Pattern Generator</h1>
+  <div class="sub">Parametric traditional panels · STL export for 3D printing</div>
+
+  <div class="group">
+    <h2>Pattern</h2>
+    <div class="row">
+      <select id="pattern">
+        <option value="asanoha">Asanoha — hemp leaf 麻の葉</option>
+        <option value="sakura">Sakura — cherry blossom 桜</option>
+        <option value="kagome">Kagome — basket weave 籠目</option>
+        <option value="masu">Masu-koushi — square lattice 枡格子</option>
+        <option value="senbon">Senbon-koushi — linear bars 千本格子</option>
+        <option value="shippo">Shippo — seven treasures 七宝</option>
+      </select>
+    </div>
+    <div class="row">
+      <label style="margin-bottom:6px">Sizing mode</label>
+      <select id="sizeMode">
+        <option value="size">By pattern size (mm)</option>
+        <option value="count">By repeat count</option>
+      </select>
+    </div>
+    <div class="row" id="row_cell">
+      <label>Pattern size<span class="val" id="v_cell"></span></label>
+      <input type="range" id="cell" min="4" max="60" step="0.5">
+    </div>
+    <div class="row" id="row_density">
+      <label>Density (repeats)<span class="val" id="v_density"></span></label>
+      <input type="range" id="density" min="3" max="26" step="1">
+    </div>
+  </div>
+
+  <div class="group">
+    <h2>Panel size (mm)</h2>
+    <div class="row">
+      <label>Width<span class="val" id="v_width"></span></label>
+      <input type="range" id="width" min="40" max="300" step="1">
+    </div>
+    <div class="row">
+      <label>Height<span class="val" id="v_height"></span></label>
+      <input type="range" id="height" min="40" max="300" step="1">
+    </div>
+    <div class="checkline"><input type="checkbox" id="square"><label for="square" style="margin:0">Lock to square</label></div>
+  </div>
+
+  <div class="group">
+    <h2>Structure (mm)</h2>
+    <div class="row">
+      <label>Strip width<span class="val" id="v_strip"></span></label>
+      <input type="range" id="strip" min="0.8" max="6" step="0.1">
+    </div>
+    <div class="row">
+      <label>Pattern depth<span class="val" id="v_depth"></span></label>
+      <input type="range" id="depth" min="1" max="15" step="0.5">
+    </div>
+    <div class="row">
+      <label>Frame / border width<span class="val" id="v_frame"></span></label>
+      <input type="range" id="frame" min="0" max="20" step="0.5">
+    </div>
+    <div class="row">
+      <label>Chamfer front edges<span class="val" id="v_chamfer"></span></label>
+      <input type="range" id="chamfer" min="0" max="2" step="0.1">
+    </div>
+  </div>
+
+  <div class="group">
+    <h2>Backing</h2>
+    <div class="checkline" style="margin-bottom:10px"><input type="checkbox" id="backing"><label for="backing" style="margin:0">Print with a solid backing</label></div>
+    <div id="backingOpts">
+      <div class="row">
+        <label>Backing thickness<span class="val" id="v_backingThickness"></span></label>
+        <input type="range" id="backingThickness" min="0.4" max="5" step="0.2">
+      </div>
+      <div class="row">
+        <label style="margin-bottom:6px">STL export mode</label>
+        <select id="exportMode">
+          <option value="fused">Fused — one solid STL</option>
+          <option value="separate">Separate — pattern + backing STLs</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="group">
+    <h2>Export</h2>
+    <div class="btnrow" style="margin-bottom:8px">
+      <button class="primary" id="exportBtn">Export STL</button>
+      <button id="fitBtn" style="flex:0 0 auto">Fit view</button>
+    </div>
+    <div class="btnrow">
+      <button id="resetBtn">Reset defaults</button>
+    </div>
+  </div>
+
+  <div class="group">
+    <h2>Presets</h2>
+    <div class="presetrow" style="margin-bottom:8px">
+      <input type="text" id="presetName" placeholder="Preset name…">
+      <button id="savePreset">Save</button>
+    </div>
+    <div class="presetrow">
+      <select id="presetList"><option value="">— load preset —</option></select>
+      <button id="deletePreset">Del</button>
+    </div>
+  </div>
+
+  <div class="group">
+    <h2>Estimate</h2>
+    <div class="info" id="info">—</div>
+  </div>
+</div>
+
+<div id="main">
+  <canvas id="view"></canvas>
+  <div id="hint">drag to orbit · scroll to zoom · right-drag to pan</div>
+  <div id="status">Loading…</div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
+    "clipper-lib": "https://esm.sh/clipper-lib@6.4.2"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { STLExporter } from 'three/addons/exporters/STLExporter.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import ClipperLib from 'clipper-lib';
+
+const CLIP_SCALE = 1000; // mm -> integer microns for robust Clipper arithmetic
+
+/* ============================================================
+   Parameters
+============================================================ */
+const DEFAULTS = {
+  pattern: 'asanoha',
+  sizeMode: 'size',   // 'size' = set motif size in mm; 'count' = set number of repeats
+  cell: 18,           // pattern/motif size in mm (used when sizeMode === 'size')
+  density: 6,         // repeats across the short side (used when sizeMode === 'count')
+  width: 120,
+  height: 120,
+  square: true,
+  strip: 2.0,
+  depth: 6,
+  frame: 8,
+  chamfer: 0,
+  backing: false,
+  backingThickness: 1.2,
+  exportMode: 'fused',
+};
+let params = { ...DEFAULTS };
+
+const MAX_SEGMENTS = 9000; // guard against runaway density
+
+/* ============================================================
+   Geometry math helpers
+============================================================ */
+const R3 = Math.sqrt(3);
+
+// Liang–Barsky clip of a segment to axis-aligned rect. Returns [x1,y1,x2,y2] or null.
+function clipSeg(x0, y0, x1, y1, xmin, ymin, xmax, ymax) {
+  let t0 = 0, t1 = 1;
+  const dx = x1 - x0, dy = y1 - y0;
+  const p = [-dx, dx, -dy, dy];
+  const q = [x0 - xmin, xmax - x0, y0 - ymin, ymax - y0];
+  for (let i = 0; i < 4; i++) {
+    if (p[i] === 0) { if (q[i] < 0) return null; }
+    else {
+      const r = q[i] / p[i];
+      if (p[i] < 0) { if (r > t1) return null; if (r > t0) t0 = r; }
+      else { if (r < t0) return null; if (r < t1) t1 = r; }
+    }
+  }
+  return [x0 + t0 * dx, y0 + t0 * dy, x0 + t1 * dx, y0 + t1 * dy];
+}
+
+function pushClipped(out, x0, y0, x1, y1, rect) {
+  const c = clipSeg(x0, y0, x1, y1, rect[0], rect[1], rect[2], rect[3]);
+  if (c && (Math.abs(c[2] - c[0]) > 1e-6 || Math.abs(c[3] - c[1]) > 1e-6)) out.push(c);
+}
+
+// Enumerate triangles of a triangular lattice covering rect (+margin). side = a.
+// Returns array of triangles [ [ax,ay],[bx,by],[cx,cy] ].
+function triangularLattice(rect, a) {
+  const tris = [];
+  const [xmin, ymin, xmax, ymax] = rect;
+  const margin = a * 1.5;
+  const hy = a * R3 / 2;            // row height (e2 y-component)
+  const P = (i, j) => [i * a + j * (a / 2), j * hy];
+  // j range from y bounds
+  const jMin = Math.floor((ymin - margin) / hy) - 1;
+  const jMax = Math.ceil((ymax + margin) / hy) + 1;
+  let count = 0;
+  for (let j = jMin; j <= jMax; j++) {
+    // i range so that x = i*a + j*a/2 spans [xmin-margin, xmax+margin]
+    const iMin = Math.floor((xmin - margin - j * (a / 2)) / a) - 1;
+    const iMax = Math.ceil((xmax + margin - j * (a / 2)) / a) + 1;
+    for (let i = iMin; i <= iMax; i++) {
+      const A = P(i, j), B = P(i + 1, j), C = P(i, j + 1), D = P(i + 1, j + 1);
+      tris.push([A, B, C]);   // up triangle
+      tris.push([B, D, C]);   // down triangle
+      if ((count += 2) > 200000) return tris; // hard safety
+    }
+  }
+  return tris;
+}
+
+const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+const cen = (a, b, c) => [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3];
+
+/* ---- Pattern generators: return array of segments [x1,y1,x2,y2] clipped to interior ---- */
+
+function genAsanoha(rect, pitch) {
+  const segs = [];
+  const tris = triangularLattice(rect, pitch);
+  // dedup lattice edges to avoid unioning duplicates
+  const seen = new Set();
+  const key = (p, q) => {
+    const r = v => Math.round(v * 100) / 100;
+    const a = `${r(p[0])},${r(p[1])}`, b = `${r(q[0])},${r(q[1])}`;
+    return a < b ? a + '|' + b : b + '|' + a;
+  };
+  for (const [A, B, C] of tris) {
+    for (const [p, q] of [[A, B], [B, C], [C, A]]) {
+      const k = key(p, q);
+      if (!seen.has(k)) { seen.add(k); pushClipped(segs, p[0], p[1], q[0], q[1], rect); }
+    }
+    const G = cen(A, B, C);
+    pushClipped(segs, G[0], G[1], A[0], A[1], rect);
+    pushClipped(segs, G[0], G[1], B[0], B[1], rect);
+    pushClipped(segs, G[0], G[1], C[0], C[1], rect);
+  }
+  return segs;
+}
+
+function genKagome(rect, pitch) {
+  const segs = [];
+  const tris = triangularLattice(rect, pitch);
+  const seen = new Set();
+  const key = (p, q) => {
+    const r = v => Math.round(v * 100) / 100;
+    const a = `${r(p[0])},${r(p[1])}`, b = `${r(q[0])},${r(q[1])}`;
+    return a < b ? a + '|' + b : b + '|' + a;
+  };
+  for (const [A, B, C] of tris) {
+    const mAB = mid(A, B), mBC = mid(B, C), mCA = mid(C, A);
+    for (const [p, q] of [[mAB, mBC], [mBC, mCA], [mCA, mAB]]) {
+      const k = key(p, q);
+      if (!seen.has(k)) { seen.add(k); pushClipped(segs, p[0], p[1], q[0], q[1], rect); }
+    }
+  }
+  return segs;
+}
+
+function genMasu(rect, pitch) {
+  const segs = [];
+  const [xmin, ymin, xmax, ymax] = rect;
+  const cx = (xmin + xmax) / 2, cy = (ymin + ymax) / 2;
+  for (let x = cx; x <= xmax + 1e-6; x += pitch) pushClipped(segs, x, ymin, x, ymax, rect);
+  for (let x = cx - pitch; x >= xmin - 1e-6; x -= pitch) pushClipped(segs, x, ymin, x, ymax, rect);
+  for (let y = cy; y <= ymax + 1e-6; y += pitch) pushClipped(segs, xmin, y, xmax, y, rect);
+  for (let y = cy - pitch; y >= ymin - 1e-6; y -= pitch) pushClipped(segs, xmin, y, xmax, y, rect);
+  return segs;
+}
+
+function genSenbon(rect, pitch) {
+  const segs = [];
+  const [xmin, ymin, xmax, ymax] = rect;
+  const cx = (xmin + xmax) / 2;
+  const p = pitch * 0.55; // finer vertical bars
+  for (let x = cx; x <= xmax + 1e-6; x += p) pushClipped(segs, x, ymin, x, ymax, rect);
+  for (let x = cx - p; x >= xmin - 1e-6; x -= p) pushClipped(segs, x, ymin, x, ymax, rect);
+  // two horizontal rails for structure
+  const inset = Math.min((ymax - ymin) * 0.25, pitch);
+  pushClipped(segs, xmin, ymin + inset, xmax, ymin + inset, rect);
+  pushClipped(segs, xmin, ymax - inset, xmax, ymax - inset, rect);
+  return segs;
+}
+
+function genShippo(rect, pitch) {
+  // Circles are emitted as CLOSED loops so they stroke into smooth annuli
+  // (offset as one closed path, not independent chords -> no cap spikes).
+  const loops = [];
+  const [xmin, ymin, xmax, ymax] = rect;
+  const s = pitch;
+  const r = s / R3 * 1.2247; // = s/sqrt(2); interlocking overlap
+  const N = Math.max(28, Math.min(80, Math.round(2 * Math.PI * r / 1.6))); // ~1.6mm chord -> smooth
+  const cxc = (xmin + xmax) / 2, cyc = (ymin + ymax) / 2;
+  const margin = r + s;
+  const iMin = Math.floor((xmin - margin - cxc) / s), iMax = Math.ceil((xmax + margin - cxc) / s);
+  const jMin = Math.floor((ymin - margin - cyc) / s), jMax = Math.ceil((ymax + margin - cyc) / s);
+  for (let j = jMin; j <= jMax; j++) {
+    for (let i = iMin; i <= iMax; i++) {
+      const cx = cxc + i * s, cy = cyc + j * s;
+      const pts = [];
+      for (let k = 0; k < N; k++) {
+        const a = (k / N) * Math.PI * 2;
+        pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+      }
+      loops.push(pts);
+    }
+  }
+  return { segments: [], loops };
+}
+
+function genSakura(rect, pitch) {
+  // Hexagonal rosette grid (pointy-top). Approximate floral kumiko; tunable.
+  const segs = [];
+  const [xmin, ymin, xmax, ymax] = rect;
+  const R = pitch * 0.62;                 // center -> vertex
+  const colStep = R3 * R;                 // horizontal spacing
+  const rowStep = 1.5 * R;                // vertical spacing
+  const margin = 2 * R;
+  const cxc = (xmin + xmax) / 2, cyc = (ymin + ymax) / 2;
+  const jMin = Math.floor((ymin - margin - cyc) / rowStep) - 1;
+  const jMax = Math.ceil((ymax + margin - cyc) / rowStep) + 1;
+  for (let j = jMin; j <= jMax; j++) {
+    const cy = cyc + j * rowStep;
+    const xoff = (j & 1) ? colStep / 2 : 0;
+    const iMin = Math.floor((xmin - margin - cxc - xoff) / colStep) - 1;
+    const iMax = Math.ceil((xmax + margin - cxc - xoff) / colStep) + 1;
+    for (let i = iMin; i <= iMax; i++) {
+      const cx = cxc + xoff + i * colStep;
+      const V = [], IN = [];
+      for (let k = 0; k < 6; k++) {
+        const a = Math.PI / 6 + k * Math.PI / 3;   // pointy-top
+        V.push([cx + R * Math.cos(a), cy + R * Math.sin(a)]);
+        IN.push([cx + R * 0.5 * Math.cos(a), cy + R * 0.5 * Math.sin(a)]);
+      }
+      for (let k = 0; k < 6; k++) {
+        const n = (k + 1) % 6;
+        pushClipped(segs, V[k][0], V[k][1], V[n][0], V[n][1], rect); // hex outline
+        pushClipped(segs, cx, cy, V[k][0], V[k][1], rect);           // spoke
+        pushClipped(segs, IN[k][0], IN[k][1], IN[n][0], IN[n][1], rect); // inner rosette
+      }
+    }
+  }
+  return segs;
+}
+
+const GENERATORS = {
+  asanoha: genAsanoha, sakura: genSakura, kagome: genKagome,
+  masu: genMasu, senbon: genSenbon, shippo: genShippo,
+};
+
+/* ============================================================
+   Build interior rect + pitch from params
+============================================================ */
+function layout() {
+  const W = params.width, H = params.height;
+  const f = Math.min(params.frame, W / 2 - 2, H / 2 - 2);
+  const frame = Math.max(0, f);
+  const interior = [-W / 2 + frame, -H / 2 + frame, W / 2 - frame, H / 2 - frame];
+  const shortSide = Math.min(interior[2] - interior[0], interior[3] - interior[1]);
+  let pitch = params.sizeMode === 'size' ? params.cell : shortSide / params.density;
+  pitch = Math.max(pitch, 2.5); // never smaller than ~2.5mm cells
+  return { W, H, frame, interior, pitch };
+}
+
+function generateSegments() {
+  const L = layout();
+  const out = GENERATORS[params.pattern](L.interior, L.pitch);
+  const segs = Array.isArray(out) ? out : (out.segments || []);
+  const loops = Array.isArray(out) ? [] : (out.loops || []);
+  return { segs, loops, L };
+}
+
+// total primitive count (for the density cap + status), counting loop edges
+function primitiveCount(segs, loops) {
+  let n = segs.length;
+  for (const lp of loops) n += lp.length;
+  return n;
+}
+
+/* ============================================================
+   Fast preview geometry (merged oriented boxes)
+============================================================ */
+function buildFastGeometry(segs, loops, L) {
+  const w = params.strip, d = params.depth;
+  const geoms = [];
+  const box = (x0, y0, x1, y1) => {
+    const dx = x1 - x0, dy = y1 - y0;
+    const len = Math.hypot(dx, dy);
+    if (len < 1e-4) return;
+    const g = new THREE.BoxGeometry(len + w, w, d);
+    const m = new THREE.Matrix4().makeRotationZ(Math.atan2(dy, dx));
+    m.setPosition((x0 + x1) / 2, (y0 + y1) / 2, d / 2);
+    g.applyMatrix4(m);
+    geoms.push(g);
+  };
+  for (const s of segs) box(s[0], s[1], s[2], s[3]);
+  // loop edges (clipped to interior so the preview matches the clean panel)
+  for (const lp of loops) {
+    for (let i = 0; i < lp.length; i++) {
+      const a = lp[i], b = lp[(i + 1) % lp.length];
+      const c = clipSeg(a[0], a[1], b[0], b[1], L.interior[0], L.interior[1], L.interior[2], L.interior[3]);
+      if (c) box(c[0], c[1], c[2], c[3]);
+    }
+  }
+  addFrameBoxes(geoms, L, d);
+  if (!geoms.length) return new THREE.BufferGeometry();
+  const merged = mergeGeometries(geoms, false);
+  geoms.forEach(g => g.dispose());
+  return merged;
+}
+
+function addFrameBoxes(geoms, L, d) {
+  if (L.frame <= 0) return;
+  const { W, H, frame } = L;
+  const bar = (cx, cy, sx, sy) => {
+    const g = new THREE.BoxGeometry(sx, sy, d);
+    g.translate(cx, cy, d / 2);
+    geoms.push(g);
+  };
+  bar(0, H / 2 - frame / 2, W, frame);      // top
+  bar(0, -H / 2 + frame / 2, W, frame);     // bottom
+  bar(-W / 2 + frame / 2, 0, frame, H - 2 * frame); // left
+  bar(W / 2 - frame / 2, 0, frame, H - 2 * frame);  // right
+}
+
+/* ============================================================
+   Clean geometry (Clipper offset + union -> extrude with chamfer)
+   Strategy: stroke the stick centerlines into strips via ClipperOffset,
+   clip to the interior, union with the frame ring. Clipper uses integer
+   arithmetic so the result is a robust, manifold set of contours + holes.
+============================================================ */
+const CL = ClipperLib;
+
+function segToClipPath(s) {
+  return [
+    { X: Math.round(s[0] * CLIP_SCALE), Y: Math.round(s[1] * CLIP_SCALE) },
+    { X: Math.round(s[2] * CLIP_SCALE), Y: Math.round(s[3] * CLIP_SCALE) },
+  ];
+}
+
+function rectPath(x0, y0, x1, y1, reverse) {
+  const p = [
+    { X: x0 * CLIP_SCALE, Y: y0 * CLIP_SCALE },
+    { X: x1 * CLIP_SCALE, Y: y0 * CLIP_SCALE },
+    { X: x1 * CLIP_SCALE, Y: y1 * CLIP_SCALE },
+    { X: x0 * CLIP_SCALE, Y: y1 * CLIP_SCALE },
+  ];
+  if (reverse) p.reverse();
+  return p;
+}
+
+function loopToClipPath(pts) {
+  return pts.map(p => ({ X: Math.round(p[0] * CLIP_SCALE), Y: Math.round(p[1] * CLIP_SCALE) }));
+}
+
+// Build a Clipper PolyTree of the finished 2D panel (pattern + frame).
+function buildPanelTree(segs, loops, L) {
+  const w = params.strip;
+  if (!segs.length && !(loops && loops.length) && L.frame <= 0) return null;
+
+  // 1) stroke centerlines into strips.
+  //    - open segments: miter joins, butt caps
+  //    - closed loops (e.g. shippo circles): round joins, closed-line -> smooth annuli
+  const co = new CL.ClipperOffset(2.0, 0.25 * CLIP_SCALE);
+  if (segs.length) co.AddPaths(segs.map(segToClipPath), CL.JoinType.jtMiter, CL.EndType.etOpenButt);
+  if (loops && loops.length) co.AddPaths(loops.map(loopToClipPath), CL.JoinType.jtRound, CL.EndType.etClosedLine);
+  const strips = new CL.Paths();
+  co.Execute(strips, (w / 2) * CLIP_SCALE);
+
+  // 2) clip the pattern to the interior rectangle (trims strip overhang)
+  const [ix0, iy0, ix1, iy1] = L.interior;
+  const clip = new CL.Clipper();
+  clip.AddPaths(strips, CL.PolyType.ptSubject, true);
+  clip.AddPath(rectPath(ix0, iy0, ix1, iy1, false), CL.PolyType.ptClip, true);
+  const inner = new CL.Paths();
+  clip.Execute(CL.ClipType.ctIntersection, inner, CL.PolyFillType.pftNonZero, CL.PolyFillType.pftNonZero);
+
+  // 3) union clipped pattern with the frame ring
+  const u = new CL.Clipper();
+  if (inner.length) u.AddPaths(inner, CL.PolyType.ptSubject, true);
+  if (L.frame > 0) {
+    u.AddPath(rectPath(-L.W / 2, -L.H / 2, L.W / 2, L.H / 2, false), CL.PolyType.ptSubject, true); // outer
+    u.AddPath(rectPath(ix0, iy0, ix1, iy1, true), CL.PolyType.ptSubject, true);                     // inner hole
+  }
+  const tree = new CL.PolyTree();
+  u.Execute(CL.ClipType.ctUnion, tree, CL.PolyFillType.pftNonZero, CL.PolyFillType.pftNonZero);
+  return tree;
+}
+
+function contourToPath(path, contour) {
+  if (!contour.length) return;
+  path.moveTo(contour[0].X / CLIP_SCALE, contour[0].Y / CLIP_SCALE);
+  for (let i = 1; i < contour.length; i++) path.lineTo(contour[i].X / CLIP_SCALE, contour[i].Y / CLIP_SCALE);
+  path.closePath();
+}
+
+// PolyTree -> THREE.Shape[] (outer contour with holes; islands inside holes recurse)
+function treeToShapes(tree) {
+  const shapes = [];
+  function addOuter(node) {
+    const shape = new THREE.Shape();
+    contourToPath(shape, node.Contour());
+    for (const hole of node.Childs()) {
+      const hp = new THREE.Path();
+      contourToPath(hp, hole.Contour());
+      shape.holes.push(hp);
+      for (const island of hole.Childs()) addOuter(island); // nested solid island
+    }
+    shapes.push(shape);
+  }
+  for (const outer of tree.Childs()) addOuter(outer);
+  return shapes;
+}
+
+function buildCleanPatternGeometry(segs, loops, L) {
+  const tree = buildPanelTree(segs, loops, L);
+  if (!tree) return new THREE.BufferGeometry();
+  const shapes = treeToShapes(tree);
+  if (!shapes.length) return new THREE.BufferGeometry();
+
+  const w = params.strip;
+  const ch = Math.min(params.chamfer, w * 0.45, params.depth * 0.4);
+  const opts = {
+    depth: ch > 0 ? params.depth - 2 * ch : params.depth,
+    bevelEnabled: ch > 0,
+    bevelThickness: ch, bevelSize: ch, bevelOffset: 0, bevelSegments: 1,
+    curveSegments: 4,
+    steps: 1,
+  };
+  const geo = new THREE.ExtrudeGeometry(shapes, opts);
+  if (ch > 0) geo.translate(0, 0, ch); // sit bevel base at z = 0
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function buildBackingGeometry(L) {
+  const t = params.backingThickness;
+  const g = new THREE.BoxGeometry(L.W, L.H, t);
+  g.translate(0, 0, -t / 2); // top face at z = 0
+  return g;
+}
+
+/* ============================================================
+   Volume / mass estimate
+============================================================ */
+function meshVolume(geo) {
+  const pos = geo.attributes.position;
+  if (!pos) return 0;
+  let vol = 0;
+  const idx = geo.index;
+  const tri = (i0, i1, i2) => {
+    const ax = pos.getX(i0), ay = pos.getY(i0), az = pos.getZ(i0);
+    const bx = pos.getX(i1), by = pos.getY(i1), bz = pos.getZ(i1);
+    const cx = pos.getX(i2), cy = pos.getY(i2), cz = pos.getZ(i2);
+    vol += (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6;
+  };
+  if (idx) for (let i = 0; i < idx.count; i += 3) tri(idx.getX(i), idx.getX(i + 1), idx.getX(i + 2));
+  else for (let i = 0; i < pos.count; i += 3) tri(i, i + 1, i + 2);
+  return Math.abs(vol);
+}
+
+/* ============================================================
+   Three.js scene
+============================================================ */
+const canvas = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1b1d24);
+
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 5000);
+camera.position.set(60, -60, 220);
+
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x33323a, 0.75));
+const dir1 = new THREE.DirectionalLight(0xffffff, 1.6);
+dir1.position.set(0.6, 0.4, 1);
+scene.add(dir1);
+const dir2 = new THREE.DirectionalLight(0xbcd0e8, 0.55);
+dir2.position.set(-0.7, -0.5, 0.6);
+scene.add(dir2);
+
+const patternMat = new THREE.MeshStandardMaterial({ color: 0xcf9d5b, roughness: 0.62, metalness: 0.02 });
+const backingMat = new THREE.MeshStandardMaterial({ color: 0xa9803f, roughness: 0.7, metalness: 0.02 });
+
+const panelGroup = new THREE.Group();
+scene.add(panelGroup);
+let patternMesh = new THREE.Mesh(new THREE.BufferGeometry(), patternMat);
+let backingMesh = new THREE.Mesh(new THREE.BufferGeometry(), backingMat);
+patternMesh.rotation.x = 0; // pattern lies in XY, extrudes +Z (toward viewer)
+panelGroup.add(patternMesh);
+panelGroup.add(backingMesh);
+// Present the panel standing up (rotate so +Z depth points toward camera at start via group tilt handled by camera)
+
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== w || canvas.height !== h) {
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+}
+
+function fitView() {
+  const M = Math.max(params.width, params.height);
+  const dist = (M / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.5;
+  const dirv = new THREE.Vector3(0.22, -0.16, 1).normalize();
+  camera.position.copy(dirv.multiplyScalar(dist));
+  controls.target.set(0, 0, 0);
+  controls.update();
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  resize();
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+/* ============================================================
+   Rebuild pipeline
+============================================================ */
+let lastClean = null; // { patternGeo, backingGeo }
+
+function setStatus(msg, warn = false) {
+  const el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = warn ? 'warn' : '';
+}
+
+function primitiveLabel(segs, loops) {
+  return loops.length ? `${loops.length} circles` : `${segs.length} sticks`;
+}
+
+// trim primitives to MAX_SEGMENTS while preserving whole loops
+function capPrimitives(segs, loops) {
+  if (primitiveCount(segs, loops) <= MAX_SEGMENTS) return { segs, loops, capped: false };
+  let budget = MAX_SEGMENTS;
+  const s2 = segs.slice(0, budget);
+  budget -= s2.length;
+  const l2 = [];
+  for (const lp of loops) { if (budget <= 0) break; l2.push(lp); budget -= lp.length; }
+  return { segs: s2, loops: l2, capped: true };
+}
+
+function rebuildFast() {
+  const { segs, loops, L } = generateSegments();
+  const { segs: s2, loops: l2, capped } = capPrimitives(segs, loops);
+  const geo = buildFastGeometry(s2, l2, L);
+  patternMesh.geometry.dispose();
+  patternMesh.geometry = geo;
+  updateBacking(L);
+  setStatus(`${params.pattern} · ${primitiveLabel(segs, loops)}${capped ? ' · capped (lower density)' : ''} · preview`, capped);
+  return { segs, loops, L };
+}
+
+function updateBacking(L) {
+  backingMesh.geometry.dispose();
+  if (params.backing) {
+    backingMesh.geometry = buildBackingGeometry(L);
+    backingMesh.visible = true;
+  } else {
+    backingMesh.geometry = new THREE.BufferGeometry();
+    backingMesh.visible = false;
+  }
+}
+
+function rebuildClean() {
+  const { segs, loops, L } = generateSegments();
+  if (primitiveCount(segs, loops) > MAX_SEGMENTS) {
+    // fall back to preview quality to stay responsive
+    rebuildFast();
+    lastClean = null;
+    return;
+  }
+  let patternGeo;
+  try {
+    setStatus(`${params.pattern} · building clean mesh…`);
+    patternGeo = buildCleanPatternGeometry(segs, loops, L);
+  } catch (e) {
+    console.warn('union failed, using boxes', e);
+    patternGeo = buildFastGeometry(segs, loops, L);
+  }
+  patternMesh.geometry.dispose();
+  patternMesh.geometry = patternGeo;
+  updateBacking(L);
+  const backingGeo = params.backing ? buildBackingGeometry(L) : null;
+  lastClean = { patternGeo, backingGeo };
+  updateInfo(segs, loops, L, patternGeo, backingGeo);
+}
+
+function updateInfo(segs, loops, L, patternGeo, backingGeo) {
+  const volP = meshVolume(patternGeo);
+  const volB = backingGeo ? meshVolume(backingGeo) : 0;
+  const totalMM3 = volP + volB;
+  const cm3 = totalMM3 / 1000;
+  const grams = cm3 * 1.24; // PLA
+  let tris = (patternGeo.attributes.position?.count || 0) / 3;
+  if (backingGeo) tris += (backingGeo.attributes.position.count) / 3;
+  const totalDepth = params.depth + (params.backing ? params.backingThickness : 0);
+  const rx = Math.max(1, Math.round((L.interior[2] - L.interior[0]) / L.pitch));
+  const ry = Math.max(1, Math.round((L.interior[3] - L.interior[1]) / L.pitch));
+  document.getElementById('info').innerHTML =
+    `Panel: <b>${L.W}×${L.H}×${totalDepth.toFixed(1)} mm</b><br>` +
+    `Pattern size: <b>${L.pitch.toFixed(1)} mm</b> · ~<b>${rx}×${ry}</b> repeats<br>` +
+    `${loops.length ? 'Circles' : 'Sticks'}: <b>${loops.length || segs.length}</b> · Frame: <b>${L.frame.toFixed(1)} mm</b><br>` +
+    `Solid volume: <b>${cm3.toFixed(2)} cm³</b><br>` +
+    `~Mass @100% PLA: <b>${grams.toFixed(1)} g</b><br>` +
+    `Triangles: <b>${Math.round(tris).toLocaleString()}</b>`;
+  setStatus(`${params.pattern} · ${primitiveLabel(segs, loops)} · clean`);
+}
+
+let cleanTimer = null;
+function scheduleClean(delay = 220) {
+  clearTimeout(cleanTimer);
+  cleanTimer = setTimeout(() => { rebuildClean(); }, delay);
+}
+
+// live: fast on drag, clean shortly after
+function onParamLive() {
+  rebuildFast();
+  scheduleClean();
+}
+function onParamSettle() {
+  rebuildClean();
+}
+
+/* ============================================================
+   Export STL
+============================================================ */
+const exporter = new STLExporter();
+
+function download(data, filename) {
+  const blob = new Blob([data], { type: 'application/octet-stream' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+function exportSTL() {
+  // ensure fresh clean geometry
+  rebuildClean();
+  const { segs, loops, L } = generateSegments();
+  if (primitiveCount(segs, loops) > MAX_SEGMENTS) {
+    setStatus('Too dense to export cleanly — lower density.', true);
+    return;
+  }
+  const base = `kumiko_${params.pattern}_${L.W}x${L.H}`;
+  const patternGeo = lastClean?.patternGeo || buildCleanPatternGeometry(segs, loops, L);
+
+  if (params.backing && params.exportMode === 'separate') {
+    const pm = new THREE.Mesh(patternGeo);
+    download(exporter.parse(pm, { binary: true }), `${base}_pattern.stl`);
+    const bm = new THREE.Mesh(buildBackingGeometry(L));
+    download(exporter.parse(bm, { binary: true }), `${base}_backing.stl`);
+    setStatus('Exported 2 STL files (pattern + backing).');
+  } else {
+    const grp = new THREE.Group();
+    grp.add(new THREE.Mesh(patternGeo));
+    if (params.backing) grp.add(new THREE.Mesh(buildBackingGeometry(L)));
+    grp.updateMatrixWorld(true);
+    download(exporter.parse(grp, { binary: true }), `${base}.stl`);
+    setStatus('Exported STL.');
+  }
+}
+
+/* ============================================================
+   UI wiring
+============================================================ */
+const RANGES = ['cell', 'density', 'width', 'height', 'strip', 'depth', 'frame', 'chamfer', 'backingThickness'];
+const UNIT = { cell: ' mm', density: '', width: ' mm', height: ' mm', strip: ' mm', depth: ' mm', frame: ' mm', chamfer: ' mm', backingThickness: ' mm' };
+
+function reflect() {
+  for (const id of RANGES) {
+    const el = document.getElementById(id);
+    el.value = params[id];
+    const v = document.getElementById('v_' + id);
+    if (v) v.textContent = (typeof params[id] === 'number' ? params[id] : '') + (UNIT[id] || '');
+  }
+  document.getElementById('pattern').value = params.pattern;
+  document.getElementById('sizeMode').value = params.sizeMode;
+  document.getElementById('row_cell').style.display = params.sizeMode === 'size' ? '' : 'none';
+  document.getElementById('row_density').style.display = params.sizeMode === 'count' ? '' : 'none';
+  document.getElementById('square').checked = params.square;
+  document.getElementById('backing').checked = params.backing;
+  document.getElementById('exportMode').value = params.exportMode;
+  document.getElementById('backingOpts').classList.toggle('disabled', !params.backing);
+  document.getElementById('height').parentElement.classList.toggle('disabled', params.square);
+}
+
+// Apply a value to a range-backed param: clamp to [min,max] and snap to step.
+// Returns true if the value was valid.
+function setRangeParam(id, raw) {
+  const el = document.getElementById(id);
+  let v = parseFloat(raw);
+  if (!isFinite(v)) return false;
+  const min = parseFloat(el.min), max = parseFloat(el.max), step = parseFloat(el.step) || 1;
+  v = Math.min(max, Math.max(min, v));
+  v = Math.round((v - min) / step) * step + min;          // snap to slider grid
+  v = Math.min(max, Math.max(min, parseFloat(v.toFixed(6))));
+  params[id] = v;
+  if (id === 'width' && params.square) params.height = params.width;
+  if (id === 'height' && params.square) params.width = params.height;
+  return true;
+}
+
+function bindRange(id) {
+  const el = document.getElementById(id);
+  el.addEventListener('input', () => {
+    setRangeParam(id, el.value);
+    reflect();
+    onParamLive();
+  });
+  el.addEventListener('change', onParamSettle);
+}
+
+// Double-click a value to type an exact number.
+function makeValueEditable(id) {
+  const span = document.getElementById('v_' + id);
+  if (!span) return;
+  span.title = 'Double-click to type a value';
+  span.addEventListener('dblclick', () => {
+    if (span.querySelector('input')) return;
+    const range = document.getElementById(id);
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = range.min; input.max = range.max; input.step = range.step;
+    input.value = params[id];
+    input.className = 'valedit';
+    span.textContent = '';
+    span.appendChild(input);
+    input.focus(); input.select();
+    let done = false;
+    const finish = (apply) => {
+      if (done) return; done = true;
+      if (apply) setRangeParam(id, input.value);
+      reflect();          // rebuilds the span text (removing the input)
+      if (apply) onParamSettle();
+    };
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+    });
+    input.addEventListener('blur', () => finish(true));
+  });
+}
+
+RANGES.forEach(bindRange);
+RANGES.forEach(makeValueEditable);
+
+document.getElementById('pattern').addEventListener('change', e => {
+  params.pattern = e.target.value; rebuildFast(); scheduleClean(0);
+});
+document.getElementById('sizeMode').addEventListener('change', e => {
+  params.sizeMode = e.target.value; reflect(); onParamSettle();
+});
+document.getElementById('square').addEventListener('change', e => {
+  params.square = e.target.checked;
+  if (params.square) params.height = params.width;
+  reflect(); onParamLive();
+});
+document.getElementById('backing').addEventListener('change', e => {
+  params.backing = e.target.checked; reflect(); onParamSettle();
+});
+document.getElementById('exportMode').addEventListener('change', e => {
+  params.exportMode = e.target.value;
+});
+document.getElementById('exportBtn').addEventListener('click', exportSTL);
+document.getElementById('fitBtn').addEventListener('click', fitView);
+document.getElementById('resetBtn').addEventListener('click', () => {
+  params = { ...DEFAULTS }; reflect(); fitView(); onParamSettle();
+});
+
+/* ---- Presets (localStorage) ---- */
+const PKEY = 'kumiko_presets_v1';
+function loadPresets() { try { return JSON.parse(localStorage.getItem(PKEY) || '{}'); } catch { return {}; } }
+function savePresets(p) { localStorage.setItem(PKEY, JSON.stringify(p)); }
+function refreshPresetList() {
+  const sel = document.getElementById('presetList');
+  const p = loadPresets();
+  sel.innerHTML = '<option value="">— load preset —</option>';
+  for (const name of Object.keys(p)) {
+    const o = document.createElement('option'); o.value = name; o.textContent = name; sel.appendChild(o);
+  }
+}
+document.getElementById('savePreset').addEventListener('click', () => {
+  const name = document.getElementById('presetName').value.trim();
+  if (!name) { setStatus('Enter a preset name first.', true); return; }
+  const p = loadPresets(); p[name] = { ...params }; savePresets(p);
+  refreshPresetList(); document.getElementById('presetList').value = name;
+  setStatus(`Saved preset "${name}".`);
+});
+document.getElementById('presetList').addEventListener('change', e => {
+  const p = loadPresets(); const preset = p[e.target.value];
+  if (preset) { params = { ...DEFAULTS, ...preset }; reflect(); fitView(); onParamSettle(); }
+});
+document.getElementById('deletePreset').addEventListener('click', () => {
+  const sel = document.getElementById('presetList'); const name = sel.value;
+  if (!name) return;
+  const p = loadPresets(); delete p[name]; savePresets(p); refreshPresetList();
+  setStatus(`Deleted preset "${name}".`);
+});
+
+/* ============================================================
+   Init
+============================================================ */
+reflect();
+refreshPresetList();
+fitView();
+rebuildClean();
+animate();
+setStatus('Ready.');
+</script>
+</body>
+</html>
