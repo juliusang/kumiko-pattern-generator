@@ -1004,9 +1004,16 @@ function refreshPresetList() {
 document.getElementById('savePreset').addEventListener('click', () => {
   const name = document.getElementById('presetName').value.trim();
   if (!name) { setStatus('Enter a preset name first.', true); return; }
-  const p = loadPresets(); p[name] = { ...params }; savePresets(p);
+  const p = loadPresets();
+  if (Object.prototype.hasOwnProperty.call(p, name)) {
+    if (!confirm(`A preset named “${name}” already exists.\n\nOverwrite it with the current settings?`)) {
+      setStatus(`Kept existing preset “${name}” (not overwritten).`);
+      return;
+    }
+  }
+  p[name] = { ...params }; savePresets(p);
   refreshPresetList(); document.getElementById('presetList').value = name;
-  setStatus(`Saved preset "${name}".`);
+  setStatus(`Saved preset “${name}”.`);
 });
 document.getElementById('presetList').addEventListener('change', e => {
   const p = loadPresets(); const preset = p[e.target.value];
