@@ -123,6 +123,10 @@
       <label>Gap between groups<span class="val" id="v_senbonGap"></span></label>
       <input type="range" id="senbonGap" min="3" max="50" step="0.5">
     </div>
+    <div class="row">
+      <label>Gap from frame<span class="val" id="v_senbonEdgeGap"></span></label>
+      <input type="range" id="senbonEdgeGap" min="1" max="40" step="0.5">
+    </div>
   </div>
 
   <div class="group">
@@ -252,6 +256,7 @@ const DEFAULTS = {
   chamfer: 0,
   senbonGroup: 3,     // senbon: horizontal bars per cluster
   senbonGap: 16,      // senbon: gap (mm) between horizontal clusters
+  senbonEdgeGap: 10,  // senbon: gap (mm) from the frame to the top/bottom rail
   backing: false,
   backingThickness: 1.2,
   exportMode: 'fused',
@@ -390,24 +395,27 @@ function genSenbon(rect, pitch) {
   const targetGap = Math.max(params.senbonGap, 2);
   const clusterSpan = (group - 1) * hspace;
   const Hf = ymax - ymin;
+  const edgeGap = Math.max(1, Math.min(params.senbonEdgeGap, Hf / 2 - 1)); // frame -> rail
 
-  // Choose the number of interior clusters M whose even spacing best matches the
-  // requested gap, then solve for the exact gap so the field fits edge-to-edge:
-  //   Hf = (M + 3) * gap + M * clusterSpan   (a gap sits either side of each
-  //   single bar and between every element).
-  let M = Math.round((Hf - 3 * targetGap) / (targetGap + clusterSpan));
-  if (!isFinite(M) || M < 0) M = 0;
-  while (M > 0 && (Hf - M * clusterSpan) / (M + 3) < 2) M--;   // keep gaps positive
-  const gap = (Hf - M * clusterSpan) / (M + 3);
-
-  let y = ymax - gap;                          // top single bar (inset from frame)
-  hbar(y);
-  for (let j = 0; j < M; j++) {
-    y -= gap;                                  // to first bar of the cluster
-    for (let k = 0; k < group; k++) { hbar(y); if (k < group - 1) y -= hspace; }
+  const yTop = ymax - edgeGap;                 // top single rail
+  const yBot = ymin + edgeGap;                 // bottom single rail
+  const D = yTop - yBot;                        // span filled with clusters
+  hbar(yTop);
+  if (D > 2) {
+    // pick the cluster count M whose even spacing best matches the target group
+    // gap, then solve the exact gap so clusters fit between the two rails:
+    //   D = (M + 1) * gap + M * clusterSpan
+    let M = Math.round((D - targetGap) / (targetGap + clusterSpan));
+    if (!isFinite(M) || M < 0) M = 0;
+    while (M > 0 && (D - M * clusterSpan) / (M + 1) < 2) M--;   // keep gaps positive
+    const gap = (D - M * clusterSpan) / (M + 1);
+    let y = yTop;
+    for (let j = 0; j < M; j++) {
+      y -= gap;                                // to first bar of the cluster
+      for (let k = 0; k < group; k++) { hbar(y); if (k < group - 1) y -= hspace; }
+    }
   }
-  y -= gap;                                    // bottom single bar
-  hbar(y);
+  if (D > 1e-6) hbar(yBot);                     // bottom single rail (skip if degenerate)
   return segs;
 }
 
@@ -925,8 +933,8 @@ async function exportSTL() {
 /* ============================================================
    UI wiring
 ============================================================ */
-const RANGES = ['cell', 'density', 'senbonGroup', 'senbonGap', 'width', 'height', 'strip', 'depth', 'frame', 'chamfer', 'backingThickness'];
-const UNIT = { cell: ' mm', density: '', senbonGroup: '', senbonGap: ' mm', width: ' mm', height: ' mm', strip: ' mm', depth: ' mm', frame: ' mm', chamfer: ' mm', backingThickness: ' mm' };
+const RANGES = ['cell', 'density', 'senbonGroup', 'senbonGap', 'senbonEdgeGap', 'width', 'height', 'strip', 'depth', 'frame', 'chamfer', 'backingThickness'];
+const UNIT = { cell: ' mm', density: '', senbonGroup: '', senbonGap: ' mm', senbonEdgeGap: ' mm', width: ' mm', height: ' mm', strip: ' mm', depth: ' mm', frame: ' mm', chamfer: ' mm', backingThickness: ' mm' };
 
 function reflect() {
   for (const id of RANGES) {

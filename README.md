@@ -50,8 +50,8 @@ from a CDN (they are then browser-cached).
   from file…** to save the whole preset set to a portable `kumiko_presets.json` you can back up,
   move between machines, or share; importing merges into your existing presets (same names overwrite).
 - **Pattern options** – some patterns show extra controls of their own. Selecting **Senbon-koushi**
-  reveals *Bars per group* and *Gap between groups*, which control the repeating clusters of
-  horizontal bars.
+  reveals *Bars per group*, *Gap between groups*, and *Gap from frame* (the rail-to-frame spacing,
+  independent of the between-group gap), which control the repeating clusters of horizontal bars.
 - **Estimate** – live panel size, solid volume (cm³), rough mass (g at 100 % PLA), and triangle count.
 
 **Tip:** every slider value can be set precisely — **double-click the number** next to a slider,
