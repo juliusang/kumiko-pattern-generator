@@ -20,7 +20,7 @@ from a CDN (they are then browser-cached).
 | **Sakura** | 桜 | Hex-grid floral rosette *(stylised — tunable)* |
 | **Kagome** | 籠目 | Trihexagonal basket weave (triangles + hexagons) |
 | **Masu-koushi** | 枡格子 | Square lattice |
-| **Senbon-koushi** | 千本格子 | Dense vertical bars + sparser repeating horizontal bars (tall cells) |
+| **Senbon-koushi** | 千本格子 | Dense vertical bars + horizontal bars in repeating clusters (bars-per-group and gap are adjustable) |
 | **Shippo** | 七宝 | Interlocking circles (seven treasures) |
 
 ## Controls
@@ -49,6 +49,9 @@ from a CDN (they are then browser-cached).
   (per-browser, per-machine — they don't travel with the file). Use **Export to file… / Import
   from file…** to save the whole preset set to a portable `kumiko_presets.json` you can back up,
   move between machines, or share; importing merges into your existing presets (same names overwrite).
+- **Pattern options** – some patterns show extra controls of their own. Selecting **Senbon-koushi**
+  reveals *Bars per group* and *Gap between groups*, which control the repeating clusters of
+  horizontal bars.
 - **Estimate** – live panel size, solid volume (cm³), rough mass (g at 100 % PLA), and triangle count.
 
 **Tip:** every slider value can be set precisely — **double-click the number** next to a slider,
