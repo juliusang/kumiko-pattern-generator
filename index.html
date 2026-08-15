@@ -231,7 +231,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { STLExporter } from 'three/addons/exporters/STLExporter.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import ClipperLib from 'clipper-lib';
 import ManifoldModule from 'manifold-3d';
 
@@ -665,14 +665,20 @@ function backingManifoldSolid(L) {
   return MF.Manifold.cube([L.W, L.H, t], true).translate([0, 0, -t / 2]);
 }
 
-// Manifold -> indexed THREE.BufferGeometry (watertight, shared vertices).
+// Manifold -> THREE.BufferGeometry. manifold welds every vertex, so plain
+// computeVertexNormals() would average normals across the hard 90° edges and
+// make the panel look rounded/blobby with visible triangle shading on the flat
+// frame. toCreasedNormals() splits normals at creases: sharp edges stay hard,
+// flat faces and gently-curved (shippo) walls stay smooth. Triangle positions
+// are unchanged, so the mesh stays watertight for export.
 function manifoldToGeometry(man) {
   const mesh = man.getMesh();
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(mesh.vertProperties.slice(), 3));
   g.setIndex(new THREE.BufferAttribute(mesh.triVerts.slice(), 1));
-  g.computeVertexNormals();
-  return g;
+  const creased = toCreasedNormals(g, Math.PI / 6); // 30° crease threshold
+  g.dispose();
+  return creased;
 }
 
 // THREE box backing for display / volume readout only.
